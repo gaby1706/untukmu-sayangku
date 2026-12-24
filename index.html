@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Just Because — Kejutan Untukmu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-grad-1: #fff1f2;
+      --bg-grad-2: #ffe4e6;
+      --bg-grad-3: #fef3c7;
+      --primary: #e11d48;
+      --primary-soft: #fb7185;
+      --text-dark: #3f1d2e;
+      --text-muted: #7e5263;
+      --card-bg: rgba(255, 255, 255, 0.85);
+      --shadow: 0 20px 45px rgba(190, 18, 60, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--text-dark);
+      min-height: 100vh;
+      background: linear-gradient(135deg, var(--bg-grad-1), var(--bg-grad-2), var(--bg-grad-3));
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* ================= LOCK SCREEN ================= */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #ffe4e6 0%, #fce7f3 50%, #fef3c7 100%);
+      z-index: 50;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    #lock-screen.unlocked {
+      opacity: 0;
+      transform: scale(1.06);
+      pointer-events: none;
+    }
+
+    .lock-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 28px;
+      padding: 36px 28px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .lock-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+      display: inline-block;
+      animation: float 2.8s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .lock-card h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.65rem;
+      color: var(--text-dark);
+      margin-bottom: 6px;
+    }
+
+    .lock-card p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 22px;
+    }
+
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .pin-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--primary-soft);
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+
+    .pin-dot.filled {
+      background: var(--primary);
+      border-color: var(--primary);
+      transform: scale(1.15);
+    }
+
+    .pin-dots.shake {
+      animation: shake 0.4s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); }
+      40%, 80% { transform: translateX(10px); }
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      max-width: 260px;
+      margin: 0 auto 14px;
+    }
+
+    .key-btn {
+      height: 58px;
+      border-radius: 16px;
+      border: 1px solid #fecdd3;
+      background: #fff;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-dark);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 10px rgba(225, 29, 72, 0.06);
+    }
+
+    .key-btn:hover {
+      background: #fff1f2;
+      transform: translateY(-1px);
+    }
+
+    .key-btn:active {
+      transform: scale(0.94);
+    }
+
+    .key-btn.action {
+      font-size: 1rem;
+      background: #fff1f2;
+      color: var(--primary);
+    }
+
+    .lock-error {
+      font-size: 0.82rem;
+      color: var(--primary);
+      min-height: 18px;
+      font-weight: 500;
+    }
+
+    /* ================= MAIN CONTENT ================= */
+    #main-content {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    #main-content.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid #fecdd3;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid #fecdd3;
+      color: var(--text-dark);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      background: #fff;
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.12);
+    }
+
+    /* Letter Card */
+    .letter-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 28px;
+      padding: 38px 30px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      margin-bottom: 32px;
+    }
+
+    .letter-to {
+      font-family: 'Caveat', cursive;
+      font-size: 1.7rem;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .letter-card h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.1rem;
+      margin-bottom: 16px;
+      color: var(--text-dark);
+    }
+
+    .letter-body {
+      font-size: 1.02rem;
+      line-height: 1.8;
+      color: var(--text-muted);
+      max-width: 680px;
+      margin: 0 auto 22px;
+      white-space: pre-line;
+    }
+
+    .letter-from {
+      font-family: 'Caveat', cursive;
+      font-size: 1.55rem;
+      color: var(--text-dark);
+    }
+
+    /* Music Player */
+    .music-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .music-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .vinyl {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fb7185 0%, #e11d48 28%, #1f1f1f 32%, #333 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 1.1rem;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+    }
+
+    .vinyl.spinning {
+      animation: spin 4s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .music-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--text-dark);
+    }
+
+    .music-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .music-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.25);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(225, 29, 72, 0.32);
+    }
+
+    /* Polaroid Gallery */
+    .section-title {
+      text-align: center;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      margin-bottom: 24px;
+      color: var(--text-dark);
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 28px;
+      padding: 10px 0;
+    }
+
+    .polaroid {
+      background: #fff;
+      padding: 14px 14px 22px;
+      border-radius: 6px;
+      box-shadow: 0 14px 32px rgba(63, 29, 46, 0.12);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      position: relative;
+    }
+
+    .polaroid:nth-child(1) { transform: rotate(-2.2deg); }
+    .polaroid:nth-child(2) { transform: rotate(1.5deg); }
+    .polaroid:nth-child(3) { transform: rotate(-1.5deg); }
+
+    .polaroid:hover {
+      transform: rotate(0deg) translateY(-6px) scale(1.02);
+      box-shadow: 0 20px 40px rgba(63, 29, 46, 0.18);
+      z-index: 5;
+    }
+
+    .photo-wrap {
+      position: relative;
+      aspect-ratio: 4 / 4.2;
+      background: #fff1f2;
+      overflow: hidden;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .upload-photo-btn {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease;
+    }
+
+    .upload-photo-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .polaroid-caption {
+      font-family: 'Caveat', cursive;
+      font-size: 1.45rem;
+      text-align: center;
+      color: var(--text-dark);
+      margin-top: 14px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 12, 22, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 24px;
+      padding: 28px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-box h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      margin-bottom: 18px;
+      color: var(--text-dark);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #fecdd3;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text-dark);
+      outline: none;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* Lightbox */
+    #lightbox img {
+      max-width: 90vw;
+      max-height: 80vh;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    #lightbox-caption {
+      color: #fff;
+      font-family: 'Caveat', cursive;
+      font-size: 1.7rem;
+      text-align: center;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- LAYAR KUNCI -->
+  <section id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-icon">💌</div>
+      <h1>Ada Kejutan Kecil</h1>
+      <p>Masukkan 4 digit kode rahasia untuk membukanya</p>
+
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+
+      <div class="keypad">
+        <button class="key-btn" data-key="1">1</button>
+        <button class="key-btn" data-key="2">2</button>
+        <button class="key-btn" data-key="3">3</button>
+        <button class="key-btn" data-key="4">4</button>
+        <button class="key-btn" data-key="5">5</button>
+        <button class="key-btn" data-key="6">6</button>
+        <button class="key-btn" data-key="7">7</button>
+        <button class="key-btn" data-key="8">8</button>
+        <button class="key-btn" data-key="9">9</button>
+        <button class="key-btn action" data-key="clear">C</button>
+        <button class="key-btn" data-key="0">0</button>
+        <button class="key-btn action" data-key="back">⌫</button>
+      </div>
+
+      <div class="lock-error" id="lock-error"></div>
+    </div>
+  </section>
+
+  <!-- KONTEN UTAMA -->
+  <main id="main-content">
+    <div class="top-bar">
+      <span class="badge">✨ Just Because — Tanpa Hari Spesial</span>
+      <button class="btn-ghost" id="open-settings">⚙️ Atur Kejutan</button>
+    </div>
+
+    <!-- Surat / Pesan -->
+    <article class="letter-card">
+      <div class="letter-to" id="display-to">Untuk Sayangku,</div>
+      <h2>Nggak Harus Tunggu Hari Spesial</h2>
+      <p class="letter-body" id="display-message"></p>
+      <div class="letter-from" id="display-from">— Dari Aku</div>
+    </article>
+
+    <!-- Pemutar Musik -->
+    <section class="music-card">
+      <div class="music-info">
+        <div class="vinyl" id="vinyl">♪</div>
+        <div>
+          <div class="music-title" id="display-song-title">Melodi Kotak Musik</div>
+          <div class="music-sub" id="music-status">Siap diputar</div>
+        </div>
+      </div>
+
+      <div class="music-controls">
+        <button class="btn-primary" id="play-toggle">▶ Putar Lagu</button>
+        <label class="btn-ghost" style="cursor:pointer;">
+          📁 Upload MP3
+          <input type="file" id="audio-upload" accept="audio/*" hidden />
+        </label>
+        <button class="btn-ghost" id="audio-link-btn">🔗 Link Audio</button>
+      </div>
+      <audio id="audio-player" loop></audio>
+    </section>
+
+    <!-- Galeri 3 Foto Polaroid -->
+    <h3 class="section-title">3 Momen Favoritku Bersamamu</h3>
+    <section class="gallery">
+      <div class="polaroid">
+        <div class="photo-wrap" onclick="openLightbox(0)">
+          <img id="photo-0" src="" alt="Foto 1" />
+          <button class="upload-photo-btn" title="Ganti Foto" onclick="event.stopPropagation(); triggerPhotoUpload(0)">📷</button>
+        </div>
+        <div class="polaroid-caption" id="caption-0"></div>
+      </div>
+
+      <div class="polaroid">
+        <div class="photo-wrap" onclick="openLightbox(1)">
+          <img id="photo-1" src="" alt="Foto 2" />
+          <button class="upload-photo-btn" title="Ganti Foto" onclick="event.stopPropagation(); triggerPhotoUpload(1)">📷</button>
+        </div>
+        <div class="polaroid-caption" id="caption-1"></div>
+      </div>
+
+      <div class="polaroid">
+        <div class="photo-wrap" onclick="openLightbox(2)">
+          <img id="photo-2" src="" alt="Foto 3" />
+          <button class="upload-photo-btn" title="Ganti Foto" onclick="event.stopPropagation(); triggerPhotoUpload(2)">📷</button>
+        </div>
+        <div class="polaroid-caption" id="caption-2"></div>
+      </div>
+    </section>
+    <input type="file" id="photo-upload-input" accept="image/*" hidden />
+  </main>
+
+  <!-- MODAL PENGATURAN -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-box">
+      <h3>Atur Kejutanmu</h3>
+      <div class="form-group">
+        <label>Kode Rahasia (4 Angka)</label>
+        <input type="text" id="input-pin" maxlength="4" pattern="\d{4}" placeholder="1234" />
+      </div>
+      <div class="form-group">
+        <label>Untuk Siapa</label>
+        <input type="text" id="input-to" />
+      </div>
+      <div class="form-group">
+        <label>Dari Siapa</label>
+        <input type="text" id="input-from" />
+      </div>
+      <div class="form-group">
+        <label>Pesan Utama</label>
+        <textarea id="input-message" rows="4"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Judul Lagu</label>
+        <input type="text" id="input-song-title" />
+      </div>
+      <div class="form-group">
+        <label>Caption Foto 1</label>
+        <input type="text" id="input-cap-0" />
+      </div>
+      <div class="form-group">
+        <label>Caption Foto 2</label>
+        <input type="text" id="input-cap-1" />
+      </div>
+      <div class="form-group">
+        <label>Caption Foto 3</label>
+        <input type="text" id="input-cap-2" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="close-settings">Batal</button>
+        <button class="btn-primary" id="save-settings">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX FOTO -->
+  <div class="modal-backdrop" id="lightbox" onclick="this.classList.remove('open')">
+    <div>
+      <img id="lightbox-img" src="" alt="Preview" />
+      <div id="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script>
+    // Placeholder SVG agar foto selalu tampil rapi sebelum diganti
+    function makePlaceholder(text, color1, color2) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="600" height="630" viewBox="0 0 600 630">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${color1}"/>
+              <stop offset="100%" stop-color="${color2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="600" height="630" fill="url(#g)"/>
+          <text x="50%" y="46%" dominant-baseline="middle" text-anchor="middle" font-size="68">📸</text>
+          <text x="50%" y="58%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="24" fill="#7e5263">${text}</text>
+        </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_DATA = {
+      pin: '1129',
+      to: 'untuk Sayangku,',
+      from: 'dari kekasihmu',
+      message:
+        'Aku cuma mau bilang terima kasih sudah hadir dan bikin hari-hariku jauh lebih hangat. Tidak ada ulang tahun, Tidak ada anniversary, aku cuma lagi kepikiran kamu dan pengen ngasih sesuatu yang kecil tapi tulus.\n\nSemoga senyum kamu selalu ada hari ini, besok, dan seterusnya.',
+      songTitle: 'ILYSB - LANY',
+      audioUrl: 'lagu.mp3',
+      captions: [
+        'CINTAKU',
+        'KEKASIHKU',
+        'SAYANGKU'
+      ],
+      photos: [
+       'foto1.jpg',
+       'foto2.jpg',
+       'foto3.jpg'
+      ]
+    };
+
+    let data = loadData();
+    function loadData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('kejutan_pacar_data'));
+        if (!saved) return structuredClone(DEFAULT_DATA);
+        return { ...DEFAULT_DATA, ...saved };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem('kejutan_pacar_data', JSON.stringify(data));
+      } catch (e) {
+        alert('Penyimpanan browser penuh (biasanya karena ukuran foto terlalu besar).');
+      }
+    }
+
+    function render() {
+      document.getElementById('display-to').textContent = data.to;
+      document.getElementById('display-from').textContent = data.from;
+      document.getElementById('display-message').textContent = data.message;
+      document.getElementById('display-song-title').textContent = data.songTitle;
+
+      for (let i = 0; i < 3; i++) {
+        document.getElementById(`photo-${i}`).src = data.photos[i];
+        document.getElementById(`caption-${i}`).textContent = data.captions[i];
+      }
+
+      if (data.audioUrl) {
+        audioPlayer.src = data.audioUrl;
+      }
+    }
+
+    // ================= LAYAR KUNCI =================
+    let enteredPin = '';
+    const dots = document.querySelectorAll('.pin-dot');
+    const pinDotsEl = document.getElementById('pin-dots');
+    const lockError = document.getElementById('lock-error');
+
+    function updateDots() {
+      dots.forEach((dot, idx) => {
+        dot.classList.toggle('filled', idx < enteredPin.length);
+      });
+    }
+
+    document.querySelectorAll('.key-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.key;
+        lockError.textContent = '';
+
+        if (key === 'clear') {
+          enteredPin = '';
+        } else if (key === 'back') {
+          enteredPin = enteredPin.slice(0, -1);
+        } else if (enteredPin.length < 4) {
+          enteredPin += key;
+        }
+        updateDots();
+
+        if (enteredPin.length === 4) {
+          if (enteredPin === data.pin) {
+            unlock();
+          } else {
+            lockError.textContent = 'Kode salah, coba lagi ya ❤️';
+            pinDotsEl.classList.add('shake');
+            setTimeout(() => {
+              pinDotsEl.classList.remove('shake');
+              enteredPin = '';
+              updateDots();
+            }, 450);
+          }
+        }
+      });
+    });
+
+    function unlock() {
+      document.getElementById('lock-screen').classList.add('unlocked');
+      document.getElementById('main-content').classList.add('visible');
+      launchHearts();
+      startMusic();
+    }
+
+    // ================= KONFETI HATI =================
+    function launchHearts() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const hearts = Array.from({ length: 45 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 200,
+        size: 12 + Math.random() * 14,
+        speedY: 2 + Math.random() * 3,
+        speedX: (Math.random() - 0.5) * 1.6,
+        emoji: ['❤️', '💖', '💕', '✨', '🌸'][Math.floor(Math.random() * 5)]
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hearts.forEach(h => {
+          h.y += h.speedY;
+          h.x += h.speedX;
+          ctx.font = `${h.size}px serif`;
+          ctx.fillText(h.emoji, h.x, h.y);
+        });
+        frames++;
+        if (frames < 180) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // ================= PEMUTAR MUSIK =================
+    const audioPlayer = document.getElementById('audio-player');
+    const playToggle = document.getElementById('play-toggle');
+    const musicStatus = document.getElementById('music-status');
+    const vinyl = document.getElementById('vinyl');
+
+    let isPlaying = false;
+    let audioCtx = null;
+    let boxInterval = null;
+
+    function playMusicBoxNote(freq, duration) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
+    let noteIndex = 0;
+
+    function startMusic() {
+      if (audioPlayer.src) {
+        audioPlayer.play().then(() => {
+          setPlayingUI(true, 'Sedang memutar lagu...');
+        }).catch(() => {
+          setPlayingUI(false, 'Klik "Putar Lagu" untuk memulai');
+        });
+      } else {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        clearInterval(boxInterval);
+        boxInterval = setInterval(() => {
+          playMusicBoxNote(melody[noteIndex % melody.length], 1.2);
+          noteIndex++;
+        }, 650);
+        setPlayingUI(true, 'Memutar melodi kotak musik');
+      }
+    }
+
+    function stopMusic() {
+      audioPlayer.pause();
+      clearInterval(boxInterval);
+      setPlayingUI(false, 'Dijeda');
+    }
+
+    function setPlayingUI(state, text) {
+      isPlaying = state;
+      playToggle.textContent = state ? '⏸ Jeda Lagu' : '▶ Putar Lagu';
+      musicStatus.textContent = text;
+      vinyl.classList.toggle('spinning', state);
+    }
+
+    playToggle.addEventListener('click', () => {
+      if (isPlaying) stopMusic();
+      else startMusic();
+    });
+
+    document.getElementById('audio-upload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      stopMusic();
+      const url = URL.createObjectURL(file);
+      audioPlayer.src = url;
+      data.songTitle = file.name.replace(/\.[^/.]+$/, '');
+      document.getElementById('display-song-title').textContent = data.songTitle;
+      startMusic();
+    });
+
+    document.getElementById('audio-link-btn').addEventListener('click', () => {
+      const link = prompt('Masukkan link langsung file audio (contoh: https://.../lagu.mp3):', data.audioUrl || '');
+      if (link === null) return;
+      stopMusic();
+      data.audioUrl = link.trim();
+      audioPlayer.src = data.audioUrl;
+      saveData();
+      if (data.audioUrl) startMusic();
+    });
+
+    // ================= UPLOAD & LIGHTBOX FOTO =================
+    let activePhotoIdx = 0;
+    const photoInput = document.getElementById('photo-upload-input');
+
+    function triggerPhotoUpload(idx) {
+      activePhotoIdx = idx;
+      photoInput.click();
+    }
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        data.photos[activePhotoIdx] = reader.result;
+        document.getElementById(`photo-${activePhotoIdx}`).src = reader.result;
+        saveData();
+      };
+      reader.readAsDataURL(file);
+      photoInput.value = '';
+    });
+
+    function openLightbox(idx) {
+      document.getElementById('lightbox-img').src = data.photos[idx];
+      document.getElementById('lightbox-caption').textContent = data.captions[idx];
+      document.getElementById('lightbox').classList.add('open');
+    }
+
+    // ================= PENGATURAN =================
+    const settingsModal = document.getElementById('settings-modal');
+    document.getElementById('open-settings').addEventListener('click', () => {
+      document.getElementById('input-pin').value = data.pin;
+      document.getElementById('input-to').value = data.to;
+      document.getElementById('input-from').value = data.from;
+      document.getElementById('input-message').value = data.message;
+      document.getElementById('input-song-title').value = data.songTitle;
+      document.getElementById('input-cap-0').value = data.captions[0];
+      document.getElementById('input-cap-1').value = data.captions[1];
+      document.getElementById('input-cap-2').value = data.captions[2];
+      settingsModal.classList.add('open');
+    });
+
+    document.getElementById('close-settings').addEventListener('click', () => {
+      settingsModal.classList.remove('open');
+    });
+
+    document.getElementById('save-settings').addEventListener('click', () => {
+      const newPin = document.getElementById('input-pin').value.trim();
+      if (/^\d{4}$/.test(newPin)) data.pin = newPin;
+      data.to = document.getElementById('input-to').value;
+      data.from = document.getElementById('input-from').value;
+      data.message = document.getElementById('input-message').value;
+      data.songTitle = document.getElementById('input-song-title').value;
+      data.captions = [
+        document.getElementById('input-cap-0').value,
+        document.getElementById('input-cap-1').value,
+        document.getElementById('input-cap-2').value
+      ];
+      saveData();
+      render();
+      settingsModal.classList.remove('open');
+    });
+
+    render();
+  </script>
+</body>
+</html>
